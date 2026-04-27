@@ -1,4 +1,4 @@
-## Use python 3.9
+## Use python 3.12
 
 torch
 torchvision

@@ -37,7 +37,7 @@ Run this on every DGX Spark node:
 ```bash
 cd /home/vinravik/pytorch-ddp-dgx-spark
 
-python3.9 -m venv .venv
+python -m venv .venv
 source .venv/bin/activate
 
 python -m pip install --upgrade pip
@@ -64,7 +64,7 @@ Use this when training on one DGX Spark node. Set `--nproc_per_node` to the numb
 cd /home/vinravik/pytorch-ddp-dgx-spark
 source .venv/bin/activate
 
-WANDB_MODE=offline torchrun --nproc_per_node=2 --nnodes=1 \
+WANDB_MODE=offline torchrun --nproc_per_node=1 --nnodes=1 \
   --rdzv_id=dgx-spark-transformer \
   --rdzv_backend=c10d \
   --rdzv_endpoint=127.0.0.1:48123 \
@@ -84,7 +84,7 @@ Run this on node 0:
 cd /home/vinravik/pytorch-ddp-dgx-spark
 source .venv/bin/activate
 
-WANDB_MODE=offline torchrun --nproc_per_node=2 --nnodes=2 --node_rank=0 \
+WANDB_MODE=offline torchrun --nproc_per_node=1 --nnodes=2 --node_rank=0 \
   --rdzv_id=dgx-spark-transformer \
   --rdzv_backend=c10d \
   --rdzv_endpoint=MASTER_PRIVATE_IP:48123 \
@@ -100,7 +100,7 @@ Run this on node 1:
 cd /home/vinravik/pytorch-ddp-dgx-spark
 source .venv/bin/activate
 
-WANDB_MODE=offline torchrun --nproc_per_node=2 --nnodes=2 --node_rank=1 \
+WANDB_MODE=offline torchrun --nproc_per_node=1 --nnodes=2 --node_rank=1 \
   --rdzv_id=dgx-spark-transformer \
   --rdzv_backend=c10d \
   --rdzv_endpoint=MASTER_PRIVATE_IP:48123 \

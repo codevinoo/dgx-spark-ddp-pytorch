@@ -189,12 +189,24 @@ def get_model(config: ModelConfig, vocab_src_len: int, vocab_tgt_len: int):
     model = build_transformer(vocab_src_len, vocab_tgt_len, config.seq_len, config.seq_len, d_model=config.d_model)
     return model
 
-def train_model(config: ModelConfig):
-    # Define the device
+def setup_distributed(config: ModelConfig) -> torch.device:
     assert torch.cuda.is_available(), "Training on CPU is not supported"
-    device = torch.device("cuda")
-    print(f"GPU {config.local_rank} - Using device: {device}")
 
+    device_count = torch.cuda.device_count()
+    if config.local_rank >= device_count:
+        raise RuntimeError(
+            f"LOCAL_RANK={config.local_rank} but only {device_count} CUDA device(s) are visible. "
+            "Set --nproc_per_node to torch.cuda.device_count() for this node."
+        )
+
+    device = torch.device("cuda", config.local_rank)
+    torch.cuda.set_device(device)
+    init_process_group(backend='nccl')
+    print(f"Rank {config.global_rank} - Using CUDA device {device}")
+    return device
+
+
+def train_model(config: ModelConfig, device: torch.device):
     # Make sure the weights folder exists
     Path(config.model_folder).mkdir(parents=True, exist_ok=True)
 
@@ -247,7 +259,7 @@ def train_model(config: ModelConfig):
 
     # Convert the model to DistributedDataParallel
     # Here we can also specify the bucket_cap_mb parameter to control the size of the buckets
-    model = DistributedDataParallel(model, device_ids=[config.local_rank])
+    model = DistributedDataParallel(model, device_ids=[device.index], output_device=device.index)
 
     loss_fn = nn.CrossEntropyLoss(ignore_index=tokenizer_src.token_to_id('[PAD]'), label_smoothing=0.1).to(device)
 
@@ -368,12 +380,12 @@ if __name__ == '__main__':
         for key, value in config.__dict__.items():
             print(f"{key:>20}: {value}")
 
-    # Setup distributed training
-    init_process_group(backend='nccl')
-    torch.cuda.set_device(config.local_rank)
+    # Setup distributed training before touching model state so each rank is
+    # pinned to the intended local GPU for NCCL and CUDA allocations.
+    device = setup_distributed(config)
     
     # Train the model
-    train_model(config)
+    train_model(config, device)
 
     # Clean up distributed training
     destroy_process_group()
